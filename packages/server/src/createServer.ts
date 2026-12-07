@@ -4,6 +4,7 @@ import type { Bridge } from './bridge';
 import type { BrowserProvider } from './browser/launch';
 import { registerAssets } from './tools/assets';
 import { registerCleanUp } from './tools/cleanUp';
+import { registerComments } from './tools/comments';
 import { registerCompare } from './tools/compare';
 import { registerComparePage } from './tools/comparePage';
 import { registerFindScreens } from './tools/findScreens';
@@ -57,5 +58,6 @@ export function createPixelTwinServer(deps: ServerDeps): McpServer {
   registerMotion(server, deps);
   registerQuality(server, deps);
   registerCleanUp(server, deps);
+  registerComments(server, deps);
   return server;
 }

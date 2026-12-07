@@ -178,6 +178,7 @@ To keep the cost down further:
 | `record` | Records a short video of the page moving |
 | `check_quality` | Reports text contrast, alt text, headings, image weight and loading, unsafe links, scripts in SVGs, font loading, and script and style size |
 | `clean_up` | Deletes Pixel Twin's working files when the work is done: pictures, saved replies and the agent's own scratch files. Keeps the videos and the memory of each section's checks |
+| `get_comments` | Reads the comments people left in a Figma file, with where each is pinned, who wrote it and the replies. Uses Figma's REST API, because plugins can't see comments, so it needs a personal access token with the `file_comments:read` scope in the server's env as `FIGMA_TOKEN` |
 
 ## Security and privacy
 
