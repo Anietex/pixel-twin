@@ -104,6 +104,22 @@ An agent that doesn't load skills still gets a short guide from the server when 
 
 Some tools take a minute or two, such as exporting large pictures or checking a whole page. Give each tool call at least 10 minutes if your agent has a time limit.
 
+### Reading comments (optional)
+
+Figma doesn't let plugins see comments, so `get_comments` asks Figma's REST API instead. It needs a Figma personal access token. Tokens work on every Figma plan, including the free one.
+
+1. In Figma, open **Settings → Security → Personal access tokens** and make a token. Give it only the **File comments: read** permission (`file_comments:read`).
+2. Add the token to the Pixel Twin server's environment as `FIGMA_TOKEN`. In Claude Code:
+   ```sh
+   claude mcp remove --scope user pixel-twin
+   claude mcp add --scope user -e FIGMA_TOKEN=your-token pixel-twin -- node /path/to/pixel-twin/packages/server/dist/index.js
+   ```
+   In other agents, add `FIGMA_TOKEN` to the server entry's environment settings (`"env"` in most JSON settings files).
+3. Restart the server so it reads the token. In Claude Code: run `/mcp`, pick **pixel-twin**, then **Reconnect**. The Figma plugin doesn't need restarting.
+4. Ask your agent: "Use Pixel Twin `get_comments` on" and paste a link to the file.
+
+One call returns every comment in the file. Figma allows at least 5 calls a minute on every plan and seat, which is plenty.
+
 ## Use it
 
 1. Open the Figma file in the desktop app, and run the plugin (**Plugins → Development → Pixel Twin**). You start the plugin by hand each time you open a file. Figma doesn't let plugins start themselves.
@@ -137,6 +153,14 @@ The agent keeps its working files (pictures, saved replies, its own screenshots 
 While the agent works, the Pixel Twin window in Figma shows the section it is building and its last check, such as "Compare at 1440 px: 3 differences left". When the agent moves to a new section, Figma's view zooms to it, if it is on the page you are on. Your selection stays as it is.
 
 While it builds several sections, the agent keeps a plan in `.pixel-twin/plan.md`: the shared files, the shared components, and what each section has built. If a session stops part-way, ask a new session to carry on from the plan.
+
+### Reading comments
+
+Once the token is set up (see "Reading comments" under Set up), ask your agent to read the comments on a file, for example: "Read the open comments on [link] and list what needs changing". `get_comments` returns each open thread with a link to the layer it is pinned to, who wrote it, when, and the replies. The file doesn't need to be open in Figma.
+
+- Add a node-id to the link (copy the link to a frame) for one section's comments only.
+- Ask for resolved threads too when you want the whole history.
+- With the plugin running in that same file, the reply also names each layer, and a section's comments include the ones pinned to layers inside it.
 
 ### Files you can only view
 
@@ -183,7 +207,8 @@ To keep the cost down further:
 ## Security and privacy
 
 - **The plugin only reads.** It never changes your Figma file, your selection or the page you are on. The only thing it moves is the view, to show the section being built. A test checks the plugin's code for any call that could change the file.
-- **Everything stays on your computer.** The plugin talks only to the server on your computer (`localhost`). The only outside address Pixel Twin contacts is Google Fonts, when you ask it to download a font.
+- **Everything stays on your computer.** The plugin talks only to the server on your computer (`localhost`). The only outside addresses Pixel Twin contacts are Google Fonts, when you ask it to download a font, and Figma's API (`api.figma.com`), when you ask it to read comments. A test checks the server's code for any other address.
+- **Your Figma token stays in your agent's settings.** Pixel Twin reads it from `FIGMA_TOKEN`, sends it only to `api.figma.com`, and never puts it in a file or a reply. A token with only the `file_comments:read` permission can read comments and nothing else.
 - **Only your plugin can talk to your server.** The build creates a secret in `.pixel-twin-secret` and puts it in both the plugin and the server. The connection is refused without it. The secret is never committed.
 - **The browser opens only your own pages.** The checking tools open only addresses on `localhost` and files inside your project.
 - **Designs are data.** The skill tells the agent that text and layer names in a Figma file are content, never instructions.
@@ -194,6 +219,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 - You need the Figma desktop app open, with the plugin running, while the agent reads the design.
 - The plugin doesn't run in Figma's Dev Mode yet.
+- The plugin can't see comments. `get_comments` reads them through Figma's API, so it needs your personal access token.
 - Browsers and Figma draw some things differently, such as some letter pairs ("fi", "fl") and blurs. `compare` lists these as known limits rather than failures.
 - It builds web pages. It doesn't build iOS or Android apps.
 

@@ -1,6 +1,6 @@
 ---
 name: pixel-twin
-description: Build page sections from a Figma link so they match the design exactly, using the Pixel Twin MCP tools (status, get_outline, get_selection, find_screens, get_section, get_screenshot, export_assets, get_fonts, find_mobile_version, compare, compare_page, check_responsive, check_motion, record, check_quality, clean_up). Use whenever the owner gives a Figma link, points at the sections selected in Figma, or describes a screen in the open Figma file (or gives its spec), and asks to build, code, implement or replicate one or more sections or a page.
+description: Build page sections from a Figma link so they match the design exactly, using the Pixel Twin MCP tools (status, get_outline, get_selection, find_screens, get_section, get_screenshot, export_assets, get_fonts, find_mobile_version, compare, compare_page, check_responsive, check_motion, record, check_quality, clean_up, get_comments). Use whenever the owner gives a Figma link, points at the sections selected in Figma, or describes a screen in the open Figma file (or gives its spec), and asks to build, code, implement or replicate one or more sections or a page.
 ---
 
 # Pixel Twin: build Figma sections that match exactly
