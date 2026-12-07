@@ -1,6 +1,6 @@
 ---
 name: pixel-twin
-description: Build page sections from a Figma link so they match the design exactly, using the Pixel Twin MCP tools (status, get_outline, get_selection, get_section, get_screenshot, export_assets, get_fonts, find_mobile_version, compare, compare_page, check_responsive, check_motion, record, check_quality, clean_up). Use whenever the owner gives a Figma link, or points at the sections selected in Figma, and asks to build, code, implement or replicate one or more sections or a page.
+description: Build page sections from a Figma link so they match the design exactly, using the Pixel Twin MCP tools (status, get_outline, get_selection, find_screens, get_section, get_screenshot, export_assets, get_fonts, find_mobile_version, compare, compare_page, check_responsive, check_motion, record, check_quality, clean_up). Use whenever the owner gives a Figma link, points at the sections selected in Figma, or describes a screen in the open Figma file (or gives its spec), and asks to build, code, implement or replicate one or more sections or a page.
 ---
 
 # Pixel Twin: build Figma sections that match exactly
@@ -11,7 +11,7 @@ The owner's rule is strict: **everything must match, unless the owner asked for 
 
 ## Rules
 
-0. **Finding sections.** Find each named section by its layer name in `get_outline`. If no layer matches, or more than one does, ask the owner which one. When the owner points at the selection ("the selected section", "this frame", "what I selected"), call `get_selection` and use the links it returns. Tell the owner the name of each selected layer before you build it. If nothing is selected, or a selected layer is only a small part of a section (a text or an icon), ask the owner what to build. If `find_mobile_version` returns `none: true`, the file has no mobile design for that section: design the phone layout yourself (rule 10) without asking. If it returns `confident: false` and `none: false`, ask the owner which mobile section to use.
+0. **Finding sections.** Find each named section by its layer name in `get_outline`. If no layer matches, or more than one does, ask the owner which one. When the owner points at the selection ("the selected section", "this frame", "what I selected"), call `get_selection` and use the links it returns. Tell the owner the name of each selected layer before you build it. If nothing is selected, or a selected layer is only a small part of a section (a text or an icon), ask the owner what to build. When the owner gives no link and selects nothing, but describes the screen or gives its spec, call `find_screens` with the screen's likely name and a few telling words from the spec. Show the owner the matches by name and picture, and ask which one to build. Build nothing until they choose. If none is right, ask for a link. If `find_mobile_version` returns `none: true`, the file has no mobile design for that section: design the phone layout yourself (rule 10) without asking. If it returns `confident: false` and `none: false`, ask the owner which mobile section to use.
 1. **Project settings.**
    - `status` shows the settings in `pixel-twin.json`, in the project folder.
    - If there are none, ask the owner these two questions once, before you build anything:
@@ -122,7 +122,7 @@ The owner's rule is strict: **everything must match, unless the owner asked for 
 
 These steps build one section. For two or more sections, such as a whole page, follow "Whole page and several sections" below: it uses these steps too.
 
-1. Read the link to get the file and the `node-id`. If the owner points at what they selected in Figma instead, call `get_selection` and use its links (rule 0).
+1. Read the link to get the file and the `node-id`. If the owner points at what they selected in Figma instead, call `get_selection` and use its links. If they give neither, call `find_screens` and wait for the owner to choose (rule 0).
 2. Call `status` to check the file is open with the plugin running. If it isn't, ask the owner to open the file in the Figma desktop app and run **Plugins → Development → Pixel Twin**.
 3. Read or write the project settings (rule 1).
 4. Call `get_outline` and find the named sections (rule 0).
@@ -151,6 +151,17 @@ These steps build one section. For two or more sections, such as a whole page, f
 ### get_selection
 
 Lists each selected layer: its name, type and size, the layers above it, and a link with its `node-id`. It reads the selection at the moment you call it, so call it again after the owner selects something else. It only reads the page the owner is on. When Pixel Twin runs in more than one file, pass any link to the file you mean.
+
+### find_screens
+
+Searches every page of the open file for the screens that best match your words. A screen here is a frame, component or instance at the top of a page, or directly inside a Figma section there. Hidden layers and layers narrower than 240 px are left out. Reading every page can take a while in a big file.
+
+- Give it a few telling words: the screen's likely name, "desktop" or "mobile", and headings or button labels from the spec. Don't paste the whole spec: common words match every screen.
+- Each match lists the screen's name, size and page, the words that matched and where (name, part names, page name, words or width), a link, and a small picture.
+- The pictures are small, only to recognise the screen. Call `get_screenshot` on the chosen one to see it in full.
+- When the file's key is not known, a match gives a `nodeId` instead of a link.
+
+When Pixel Twin runs in only one Figma file, every tool takes `nodeId` without a link.
 
 ### get_section
 
@@ -266,7 +277,7 @@ Saves a video of the page: the first screen, a smooth scroll to the bottom and b
 
 ### clean_up
 
-Deletes Pixel Twin's working files in `.pixel-twin/`, and your own files in `.pixel-twin/scratch/`. It keeps compare's memory (`history.json` and `explained.json`) and the videos from `record`, unless you pass `keepVideos: false`. It also deletes the plan, so call it only when the whole build is done, and never as a section builder. It never touches the build, the exported assets, the fonts or `pixel-twin.json`. Pixel Twin also deletes working files older than a day each time it starts, except the plan.
+Deletes Pixel Twin's working files in `.pixel-twin/`, and your own files in `.pixel-twin/scratch/`. It keeps compare's memory (`history.json` and `explained.json`) and the videos from `record`, unless you pass `keepVideos: false`. It also deletes the plan, so call it only when the whole build is done, and never as a section builder. It never touches the build, the exported assets, the fonts or `pixel-twin.json`. Pixel Twin also deletes working files older than a day each time it starts, except the plan. It also tells the Pixel Twin window in Figma that the build is finished.
 
 ### check_quality
 
@@ -431,6 +442,7 @@ Some Figma results can't be matched with the obvious CSS. Use these fixes. Don't
 - **"The Pixel Twin session that held the Figma connection closed…"**: another session is taking over. Wait a few seconds and try again.
 - **"The Figma plugin disconnected…"**: the owner closed the file or the plugin. Ask them to run it again.
 - **"Figma could not make a picture… lost its connection to Figma's servers"**: Pixel Twin already tried twice. Wait a minute and try again. If it keeps failing, ask the owner to check the internet connection or restart the Figma app.
+- **"…is an older build that can't…"**: the plugin running in Figma is older than the server. Ask the owner to run `npm run build` in the Pixel Twin folder, close the plugin window in Figma and run the plugin again.
 - **"Could not open … Is the app running?"**: start the development server.
 - **"Port … is held by … started in …, not in this project"**: another project's development server uses that port. Start this project's server and set `devServer` in `pixel-twin.json` to its address.
 - **"pixel-twin.json has a wrong value"**: fix the file. The message names the field.

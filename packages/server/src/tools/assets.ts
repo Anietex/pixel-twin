@@ -13,7 +13,7 @@ import { insideProject } from '../paths';
 import { fitReply } from '../reply';
 import { safeName } from '../safeName';
 import { loadSettings } from '../settings';
-import { resolveTarget, toolError } from './common';
+import { LINK_DESCRIPTION, NO_NODE, resolveTarget, toolError } from './common';
 
 /**
  * One saved file.
@@ -104,7 +104,7 @@ export function registerAssets(server: McpServer, deps: ServerDeps): void {
         + `A file with the same content as an earlier one is not saved again: its entry has sameAs and the earlier path. Also keeps ${ASSET_LIST_FILE} in assetsDir: `
         + 'each layer id with its file, size, shown size and srcset. Needs a node id in the link or in nodeId.',
       inputSchema: z.object({
-        link: z.string().describe('A Figma link to a file or node'),
+        link: z.string().optional().describe(LINK_DESCRIPTION),
         nodeId: z.string().optional().describe('Node id such as 1-2 or 1:2. Overrides the node in the link.'),
         shrinkImages: z.boolean().optional().describe('Shrink original pictures that are more than twice the size they are shown at to twice that size (default true)'),
         photoFormat: z.enum(['webp', 'jpg', 'png']).optional()
@@ -123,7 +123,7 @@ export function registerAssets(server: McpServer, deps: ServerDeps): void {
         const dir = insideProject(deps.workDir, folder);
         if (!dir) return toolError('assetsDir must be inside the project folder');
         const target = await resolveTarget(deps, link, nodeId);
-        if (!target.nodeId) return toolError('The link has no node-id. Use get_outline to pick a section first.');
+        if (!target.nodeId) return toolError(NO_NODE);
         const { section } = await loadSection(deps.bridge, target.file, target.nodeId);
         const id = target.file.connectionId;
         await mkdir(dir, { recursive: true });

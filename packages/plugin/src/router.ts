@@ -5,12 +5,14 @@ import { getMotion } from './read/motion';
 import { getNodeJson } from './read/nodeJson';
 import { getOutline } from './read/outline';
 import { listSections } from './read/sections';
+import { findScreens } from './read/screens';
 import { getSelection } from './read/selection';
 import { getTextDetails } from './read/text';
 import { resolveVariables } from './read/variables';
 import { pageOf, requireString } from './read/loadNode';
+import { showProgress } from './progress';
 
-/** Read-only requests from the server. Never create or change nodes here. */
+/** Read-only requests from the server. Never create or change nodes, the selection or the page here. */
 export async function handleRequest(api: PluginAPI, method: string, params: unknown): Promise<unknown> {
   const p = (params ?? {}) as any;
   switch (method) {
@@ -30,6 +32,8 @@ export async function handleRequest(api: PluginAPI, method: string, params: unkn
     case 'getLayerExtras': return getLayerExtras(api, p);
     case 'getMotion': return getMotion(api, p);
     case 'getSelection': return getSelection(api);
+    case 'findScreens': return findScreens(api);
+    case 'showProgress': return showProgress(api, p);
     default:
       throw new Error(`Unknown request: ${method}`);
   }

@@ -4,7 +4,7 @@ import { handleRequest } from './router';
 
 declare const __PIXEL_TWIN_SECRET__: string;
 
-figma.showUI(__html__, { width: 240, height: 96, title: 'Pixel Twin' });
+figma.showUI(__html__, { width: 240, height: 136, title: 'Pixel Twin' });
 
 const hello: Hello = {
   type: 'hello',

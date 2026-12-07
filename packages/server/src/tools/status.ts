@@ -2,7 +2,7 @@ import { z } from 'zod/v4';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ServerDeps } from '../createServer';
 import { loadSettings, SETTINGS_FILE } from '../settings';
-import { toolError } from './common';
+import { NO_FILE, toolError } from './common';
 import { selectionLine } from './selection';
 
 export function registerStatus(server: McpServer, deps: ServerDeps): void {
@@ -33,7 +33,7 @@ export function registerStatus(server: McpServer, deps: ServerDeps): void {
         return {
           content: [{
             type: 'text',
-            text: 'No Figma file has Pixel Twin running. Open a file in the Figma desktop app, then run Plugins → Development → Pixel Twin.'
+            text: NO_FILE
               + silentNote + settingsNote,
           }],
         };

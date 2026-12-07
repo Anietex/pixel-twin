@@ -4,30 +4,43 @@
 <meta charset="utf-8">
 <style>
   body { font: 12px/1.4 Inter, system-ui, sans-serif; margin: 16px; color: #222; }
+  p { margin: 0 0 6px; overflow-wrap: anywhere; }
+  #title { font-weight: 600; }
+  #detail { color: #555; }
 </style>
 </head>
 <body>
 <p id="status">Waiting for Pixel Twin server… (is your coding agent open?)</p>
+<p id="title"></p>
+<p id="detail"></p>
 <script>
 import { createUiBridge } from './bridge';
 import { RECONNECT_MS } from '@pixel-twin/shared';
 
 const statusEl = document.getElementById('status');
+const titleEl = document.getElementById('title');
+const detailEl = document.getElementById('detail');
 const bridge = createUiBridge({
   url: __PIXEL_TWIN_URL__,
   reconnectMs: RECONNECT_MS,
   WebSocketImpl: WebSocket,
   postToMain: (msg) => parent.postMessage({ pluginMessage: msg }, '*'),
   onStatus: (s, fileName) => {
+    if (s === 'waiting') titleEl.textContent = detailEl.textContent = '';
     statusEl.textContent = s === 'connected'
       ? `Connected to Pixel Twin: "${fileName}"`
       : s === 'introducing'
         ? 'Telling Pixel Twin which file this is…'
         : 'Waiting for Pixel Twin server… (is your coding agent open?)';
   },
+  // Names come from the design file: show them as text only.
+  onProgress: (title, detail) => {
+    titleEl.textContent = title;
+    detailEl.textContent = detail;
+  },
 });
 // Figma relays messages from the plugin's main code through its own frames, so the sender is not
-// always this window's parent. The bridge keeps only the first hello and well-formed responses.
+// always this window's parent. The bridge keeps only the first hello, well-formed responses and progress notes.
 window.onmessage = (e) => {
   const msg = e.data && e.data.pluginMessage;
   if (msg) bridge.fromMain(msg);

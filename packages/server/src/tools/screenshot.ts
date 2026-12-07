@@ -7,7 +7,7 @@ import type { ServerDeps } from '../createServer';
 import { imageInfo } from '../design/assets';
 import { exportPicture } from '../design/exportPicture';
 import { safeName } from '../safeName';
-import { resolveTarget, toolError } from './common';
+import { LINK_DESCRIPTION, NO_NODE, resolveTarget, toolError } from './common';
 
 /** Frames taller than this (px) get only a 1x picture. */
 const TALL_FRAME_PX = 4000;
@@ -21,7 +21,7 @@ export function registerScreenshot(server: McpServer, deps: ServerDeps): void {
       description:
         'Takes a picture of a Figma node. Saves it at 1x and 2x size in the project folder and returns the 1x picture. Needs a node id in the link or in nodeId.',
       inputSchema: z.object({
-        link: z.string().describe('A Figma link to a file or node'),
+        link: z.string().optional().describe(LINK_DESCRIPTION),
         nodeId: z.string().optional().describe('Node id such as 1-2 or 1:2. Overrides the node in the link.'),
       }),
       annotations: { readOnlyHint: true },
@@ -29,7 +29,7 @@ export function registerScreenshot(server: McpServer, deps: ServerDeps): void {
     async ({ link, nodeId }) => {
       try {
         const target = await resolveTarget(deps, link, nodeId);
-        if (!target.nodeId) return toolError('The link has no node-id. Use get_outline to pick a section first.');
+        if (!target.nodeId) return toolError(NO_NODE);
         const id = target.file.connectionId;
         const one = await exportPicture(deps.bridge, id, { nodeId: target.nodeId, format: 'PNG', scale: 1 });
         if (!one.base64) return toolError('Figma did not return a picture for this node.');

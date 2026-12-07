@@ -1,28 +1,19 @@
 import { z } from 'zod/v4';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { figmaLink, type FigmaSelection, type SelectedLayer } from '@pixel-twin/shared';
+import type { FigmaSelection, SelectedLayer } from '@pixel-twin/shared';
 import type { ConnectedFile } from '../bridge';
 import type { ServerDeps } from '../createServer';
-import { resolveTarget, toolError } from './common';
+import { layerLink, olderPlugin, olderPluginMessage, resolveTarget, toolError } from './common';
 
 /** How many selected layers the status line names. */
 const STATUS_NAMES = 3;
 /** How long status waits for each plugin to say what is selected (ms), so a busy plugin doesn't hold it up. */
 const STATUS_WAIT_MS = 3000;
 
-const NO_FILE = 'No Figma file has Pixel Twin running. Open a file in the Figma desktop app, then run Plugins → Development → Pixel Twin.';
-
-/** True when the plugin was built before it could read the selection. */
-const olderPlugin = (err: unknown): boolean => err instanceof Error && err.message.includes('Unknown request: getSelection');
-
 /** The plain explanation when the plugin can't read the selection, or the error itself. */
 function selectionError(file: ConnectedFile, err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
-  if (olderPlugin(err)) {
-    return `The Pixel Twin plugin running in ${JSON.stringify(file.fileName)} is an older build that can't read the selection. `
-      + 'Build it again (npm run build in the Pixel Twin folder), close its window in Figma, then run Plugins → Development → Pixel Twin again.';
-  }
-  return message;
+  if (olderPlugin(err, 'getSelection')) return olderPluginMessage(file, 'read the selection');
+  return err instanceof Error ? err.message : String(err);
 }
 
 /** For status: what is selected in a file, in a few words, and whether anything is. It never throws. */
@@ -31,7 +22,7 @@ export async function selectionLine(deps: ServerDeps, file: ConnectedFile): Prom
   try {
     selection = await deps.bridge.call(file.connectionId, 'getSelection', {}, { timeoutMs: STATUS_WAIT_MS });
   } catch (err) {
-    return { text: `selection unknown${olderPlugin(err) ? ', as this plugin build is older: build it again and re-run it' : ''}`, selected: false };
+    return { text: `selection unknown${olderPlugin(err, 'getSelection') ? ', as this plugin build is older: build it again and re-run it' : ''}`, selected: false };
   }
   if (!Array.isArray(selection?.layers)) return { text: 'selection unknown', selected: false };
   const page = `on page ${JSON.stringify(selection.pageName)}`;
@@ -45,11 +36,9 @@ export async function selectionLine(deps: ServerDeps, file: ConnectedFile): Prom
 
 function describeLayer(file: ConnectedFile, layer: SelectedLayer, index: number): string {
   const where = layer.path.length === 0 ? 'at the top of the page' : `in ${layer.path.map((n) => JSON.stringify(n)).join(' / ')}`;
-  // Without the file's key there is no link; the agent passes the file's own link with this nodeId.
-  const link = file.fileKey ? figmaLink(file.fileKey, file.fileName, layer.id) : null;
   return `${index + 1}. ${JSON.stringify(layer.name)}: ${layer.type}, ${Math.round(layer.width)} × ${Math.round(layer.height)} px, ${where}`
     + `${layer.visible ? '' : ', hidden'}\n   `
-    + (link ?? `nodeId "${layer.id}" (the file's key is not known: pass the file's own link with this nodeId)`);
+    + layerLink(file, layer.id);
 }
 
 export function registerSelection(server: McpServer, deps: ServerDeps): void {
@@ -68,17 +57,7 @@ export function registerSelection(server: McpServer, deps: ServerDeps): void {
       if (deps.bridgeError) return toolError(deps.bridgeError.message);
       let file: ConnectedFile;
       try {
-        if (link) {
-          file = (await resolveTarget(deps, link)).file;
-        } else {
-          const files = deps.bridge.files();
-          if (files.length === 0) return toolError(NO_FILE);
-          if (files.length > 1) {
-            return toolError(`Pixel Twin runs in ${files.length} Figma files: ${files.map((f) => JSON.stringify(f.fileName)).join(', ')}. `
-              + 'Pass a link to the file whose selection you want (any link to that file works).');
-          }
-          file = files[0];
-        }
+        file = (await resolveTarget(deps, link)).file;
       } catch (err) {
         return toolError(err instanceof Error ? err.message : String(err));
       }

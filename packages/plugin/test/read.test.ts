@@ -264,3 +264,79 @@ test('router: getSelection reads the selection', async () => {
   const { api: a } = makeFakeFigma({ ...tree, selections: { '0:1': ['1:2'] } });
   expect(await handleRequest(a, 'getSelection', {})).toEqual(expect.objectContaining({ total: 1, layers: [expect.objectContaining({ id: '1:2', path: ['Landing'] })] }));
 });
+
+const screensTree: FakeTree = {
+  loadedPages: ['0:1'],
+  pages: [
+    { id: '0:1', name: 'Website', type: 'PAGE', children: [
+      { id: '2:1', name: 'Pricing – Desktop', type: 'FRAME', width: 1440, height: 3000, children: [
+        { id: '2:2', name: 'Hero', type: 'FRAME', width: 1440, height: 600, children: [
+          { id: '2:3', name: 'Title', type: 'TEXT', characters: 'Simple  pricing\nfor teams' },
+          { id: '2:4', name: 'Again', type: 'TEXT', characters: 'Simple pricing for teams' },
+          { id: '2:5', name: 'Empty', type: 'TEXT', characters: '   ' },
+        ] },
+        { id: '2:6', name: 'Plans', type: 'INSTANCE', width: 1200, height: 800, children: [
+          { id: '2:7', name: 'Toggle', type: 'TEXT', characters: 'Monthly' },
+        ] },
+      ] },
+      { id: '2:8', name: 'Note', type: 'TEXT', characters: 'Not a screen' },
+      { id: '2:9', name: 'Flows', type: 'SECTION', width: 3000, height: 1000, children: [
+        { id: '3:1', name: 'Checkout', type: 'FRAME', width: 390, height: 844, visible: false, children: [] },
+        { id: '3:2', name: 'Arrow', type: 'VECTOR' },
+      ] },
+    ] },
+    { id: '0:2', name: 'Archive', type: 'PAGE', children: [
+      { id: '4:1', name: 'Old pricing', type: 'COMPONENT', width: 1440, height: 2000, children: [] },
+    ] },
+  ],
+};
+
+test('findScreens lists the frames, components and instances at the top of every page and in sections there', async () => {
+  const { findScreens } = await import('../src/read/screens');
+  const { api: a, loadCalls: loads } = makeFakeFigma(screensTree);
+  expect(await findScreens(a)).toEqual([
+    { id: '2:1', name: 'Pricing – Desktop', type: 'FRAME', width: 1440, height: 3000, visible: true,
+      pageId: '0:1', pageName: 'Website', sectionName: null,
+      parts: ['Hero', 'Plans'], texts: ['Simple pricing for teams', 'Monthly'] },
+    { id: '3:1', name: 'Checkout', type: 'FRAME', width: 390, height: 844, visible: false,
+      pageId: '0:1', pageName: 'Website', sectionName: 'Flows', parts: [], texts: [] },
+    { id: '4:1', name: 'Old pricing', type: 'COMPONENT', width: 1440, height: 2000, visible: true,
+      pageId: '0:2', pageName: 'Archive', sectionName: null, parts: [], texts: [] },
+  ]);
+  expect(loads).toEqual(['0:1', '0:2']);
+});
+test('findScreens sends at most MAX_SCREEN_TEXT characters of words and MAX_SCREEN_PARTS layer names per screen', async () => {
+  const { findScreens, MAX_SCREEN_TEXT, MAX_SCREEN_PARTS } = await import('../src/read/screens');
+  const texts = Array.from({ length: MAX_SCREEN_PARTS + 10 }, (_, i) => ({ id: `9:${i}`, name: `T${i}`, type: 'TEXT', characters: `${i} ${'x'.repeat(99)}` }));
+  const { api: a } = makeFakeFigma({
+    loadedPages: ['0:9'],
+    pages: [{ id: '0:9', name: 'Big', type: 'PAGE', children: [{ id: '9:x', name: 'Long', type: 'FRAME', width: 800, height: 9000, children: texts }] }],
+  });
+  const [screen] = await findScreens(a);
+  expect(screen.parts).toHaveLength(MAX_SCREEN_PARTS);
+  expect(screen.texts.join('').length).toBe(MAX_SCREEN_TEXT);
+});
+test('router: findScreens lists the screens', async () => {
+  const { api: a } = makeFakeFigma(screensTree);
+  expect(await handleRequest(a, 'findScreens', {})).toHaveLength(3);
+});
+
+test('showProgress tells the window, and zooms only to a section on the page the owner is on', async () => {
+  const { showProgress } = await import('../src/progress');
+  const { api: a, posted, zooms } = makeFakeFigma({ ...tree, currentPage: '0:1' });
+  expect(await showProgress(a, { nodeId: '1:3', title: 'Building "Hero"', detail: 'Reading the design', zoom: true })).toEqual({ zoomed: true });
+  expect(posted).toEqual([{ type: 'progress', title: 'Building "Hero"', detail: 'Reading the design' }]);
+  expect(zooms).toEqual([['1:3']]);
+  expect(await showProgress(a, { nodeId: '1:3', title: 'T', detail: 'D', zoom: false })).toEqual({ zoomed: false });
+  expect(await showProgress(a, { nodeId: '5:1', title: 'T', detail: 'D', zoom: true })).toEqual({ zoomed: false });   // on another page
+  expect(await showProgress(a, { nodeId: '0:1', title: 'T', detail: 'D', zoom: true })).toEqual({ zoomed: false });   // a page
+  expect(await showProgress(a, { nodeId: '9:9', title: 'T', detail: 'D', zoom: true })).toEqual({ zoomed: false });   // gone
+  expect(await showProgress(a, { nodeId: null, title: 'Build finished', detail: '', zoom: false })).toEqual({ zoomed: false });
+  expect(zooms).toEqual([['1:3']]);
+  expect(posted).toHaveLength(6);
+});
+test('router: showProgress shows the progress', async () => {
+  const { api: a, posted } = makeFakeFigma(tree);
+  expect(await handleRequest(a, 'showProgress', { nodeId: null, title: 'T', detail: 'D', zoom: false })).toEqual({ zoomed: false });
+  expect(posted).toHaveLength(1);
+});

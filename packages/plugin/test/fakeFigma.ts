@@ -55,6 +55,8 @@ function deepFreeze<T>(value: T, seen = new Set<unknown>()): T {
 
 export function makeFakeFigma(tree: FakeTree) {
   const exportCalls: unknown[] = [];
+  const posted: unknown[] = [];
+  const zooms: string[][] = [];
   const loadCalls: string[] = [];
   const loaded = new Set(tree.loadedPages ?? []);
   const byId = new Map<string, any>();
@@ -126,6 +128,9 @@ export function makeFakeFigma(tree: FakeTree) {
     getStyleByIdAsync: async (id: string) => styles.get(id) ?? null,
     getNodeByIdAsync: async (id: string) => byId.get(id) ?? null,
     base64Encode: (bytes: Uint8Array) => Buffer.from(bytes).toString('base64'),
+    // The window and the view are not part of the file: they record what the plugin asks of them.
+    ui: { postMessage: (msg: unknown) => { posted.push(msg); } },
+    viewport: { scrollAndZoomIntoView: (nodes: { id: string }[]) => { zooms.push(nodes.map((n) => n.id)); } },
     getImageByHash: (hash: string) =>
       images[hash] ? { hash, getBytesAsync: async () => new Uint8Array(images[hash]) } : null,
     variables: {
@@ -138,5 +143,5 @@ export function makeFakeFigma(tree: FakeTree) {
   };
   // The page list is made of the same objects, so freeze everything reachable.
   deepFreeze(api);
-  return { api: api as PluginAPI, exportCalls, loadCalls };
+  return { api: api as PluginAPI, exportCalls, loadCalls, posted, zooms };
 }

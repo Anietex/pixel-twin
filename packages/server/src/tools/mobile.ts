@@ -4,7 +4,7 @@ import type { FrameSections } from '@pixel-twin/shared';
 import type { ServerDeps } from '../createServer';
 import { MOBILE_PAGE, rankMobileCandidates } from '../design/mobile';
 import { fitReply } from '../reply';
-import { resolveTarget, toolError } from './common';
+import { NO_NODE, resolveTarget, toolError } from './common';
 
 export function registerMobile(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
@@ -13,7 +13,7 @@ export function registerMobile(server: McpServer, deps: ServerDeps): void {
       description:
         'Finds the mobile version of a desktop section (or whole frame) by comparing names and text, on the same page and on pages named Mobile, Phone or Responsive. Returns ranked candidates (with pageName when on another page), whether the best one is a confident match, and none: true when nothing comes close. If none is true, the file has no mobile design for it: design the phone layout yourself. If it is not confident and none is false, ask the owner which one is right.',
       inputSchema: z.object({
-        link: z.string().describe('A Figma link to the desktop section or frame'),
+        link: z.string().optional().describe('A Figma link to the desktop section or frame. Leave it out when Pixel Twin runs in only one Figma file, and give nodeId instead.'),
         nodeId: z.string().optional().describe('Node id such as 1-2 or 1:2. Overrides the node in the link.'),
       }),
       annotations: { readOnlyHint: true },
@@ -21,7 +21,7 @@ export function registerMobile(server: McpServer, deps: ServerDeps): void {
     async ({ link, nodeId }) => {
       try {
         const target = await resolveTarget(deps, link, nodeId);
-        if (!target.nodeId) return toolError('The link has no node-id. Use get_outline to pick a section first.');
+        if (!target.nodeId) return toolError(NO_NODE);
         const id = target.file.connectionId;
         const { exists, pageId } = await deps.bridge.call(id, 'hasNode', { nodeId: target.nodeId });
         if (!exists || !pageId) return toolError('That node was not found in the open file.');

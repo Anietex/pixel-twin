@@ -1,6 +1,8 @@
 export type Hello = { type: 'hello'; fileName: string; fileKey: string | null; editorType: string; pluginVersion: string; secret: string };
 /** The server's answer to a valid hello. The plugin shows "Connected" only after it arrives. */
 export type Welcome = { type: 'welcome'; fileName: string };
+/** From the plugin's main code to its window: what the agent is working on. */
+export type Progress = { type: 'progress'; title: string; detail: string };
 export type PluginRequest = { type: 'request'; id: string; method: PluginMethod; params: unknown };
 export type PluginResponse =
   | { type: 'response'; id: string; ok: true; result: unknown }
@@ -11,6 +13,15 @@ export interface OutlineNode { id: string; name: string; type: string; x: number
 export interface SelectedLayer extends OutlineNode { path: string[] }
 /** What the owner has selected on the page they are on: `total` layers, of which up to 50 are described. */
 export interface FigmaSelection { pageId: string; pageName: string; total: number; layers: SelectedLayer[] }
+/**
+ * A layer that may be a screen: a frame, component or instance at the top of a page, or directly inside a
+ * Figma section there. `parts` are the names of its own layers; `texts` its words, cut short in a big screen.
+ */
+export interface ScreenInfo {
+  id: string; name: string; type: string; width: number; height: number; visible: boolean;
+  pageId: string; pageName: string; sectionName: string | null;
+  parts: string[]; texts: string[];
+}
 export interface TextDetail { id: string; hasMissingFont: boolean; fonts: { family: string; style: string; weight: number }[] }
 export interface FrameSections { frameId: string; frameName: string; frameWidth: number; sections: { id: string; name: string; texts: string[] }[] }
 /** A rotated or styled layer: its angle and size before rotating, and the names of its linked styles. */
@@ -74,5 +85,7 @@ export interface PluginMethods {
   getLayerExtras:   { params: { nodeId: string }; result: LayerExtra[] };
   getMotion:        { params: { nodeId: string }; result: LayerMotion[] };
   getSelection:     { params: Record<string, never>; result: FigmaSelection };
+  findScreens:      { params: Record<string, never>; result: ScreenInfo[] };
+  showProgress:     { params: { nodeId: string | null; title: string; detail: string; zoom: boolean }; result: { zoomed: boolean } };
 }
 export type PluginMethod = keyof PluginMethods;

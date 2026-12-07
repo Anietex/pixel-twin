@@ -13,7 +13,7 @@ const color = (c: Color): string => (c.alpha >= 1 ? c.hex : `${c.hex}/${n(c.alph
 // and escapes quotes; the Unicode line and paragraph separators are escaped too) or cleaned. A layer
 // name can then never start a new line or fake a field.
 const json = (text: string): string => JSON.stringify(text).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-const quote = (text: string): string => json(text.length > MAX_TEXT_CHARS ? `${text.slice(0, MAX_TEXT_CHARS)}…` : text);
+export const quote = (text: string): string => json(text.length > MAX_TEXT_CHARS ? `${text.slice(0, MAX_TEXT_CHARS)}…` : text);
 const name = (text: string): string => json(text);
 const clean = (text: string): string => text.replace(/[\u0000-\u001f\u007f\u2028\u2029|]/g, ' ');
 

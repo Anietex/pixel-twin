@@ -5,8 +5,9 @@ import type { ServerDeps } from '../createServer';
 import { formatCompact, formatOverview } from '../design/compact';
 import { loadSection } from '../design/loadSection';
 import type { Layer } from '../design/types';
+import { showProgress } from '../progress';
 import { estimateTokens, fitReply } from '../reply';
-import { resolveTarget, toolError } from './common';
+import { LINK_DESCRIPTION, NO_NODE, resolveTarget, toolError } from './common';
 
 const countLayers = (layer: Layer): number => 1 + layer.children.reduce((n, c) => n + countLayers(c), 0);
 
@@ -22,7 +23,7 @@ export function registerSection(server: McpServer, deps: ServerDeps): void {
           + 'A section too big to read at once, such as a whole page, gets an overview instead: its parts to read one at a time, and the styles, fonts and variables it uses. '
           + 'Needs a node id in the link or in nodeId.',
       inputSchema: z.object({
-        link: z.string().describe('A Figma link to a file or node'),
+        link: z.string().optional().describe(LINK_DESCRIPTION),
         nodeId: z.string().optional().describe('Node id such as 1-2 or 1:2. Overrides the node in the link.'),
         format: z.enum(['compact', 'json']).default('compact').describe('compact: one line per layer (about a fifth of the size). json: every field.'),
       }),
@@ -31,8 +32,9 @@ export function registerSection(server: McpServer, deps: ServerDeps): void {
     async ({ link, nodeId, format }) => {
       try {
         const target = await resolveTarget(deps, link, nodeId);
-        if (!target.nodeId) return toolError('The link has no node-id. Use get_outline to pick a section first.');
+        if (!target.nodeId) return toolError(NO_NODE);
         const { section, hints, styles, motionHints } = await loadSection(deps.bridge, target.file, target.nodeId);
+        showProgress(deps, target.file, { nodeId: target.nodeId, name: section.name }, 'Reading the design');
         const data = format === 'json' ? { section, hints, styles, motionHints } : formatCompact(section, hints, styles, motionHints);
         // A whole page in one reply fills the agent's memory for the rest of the session: send its parts to read one by one.
         const tokens = estimateTokens(typeof data === 'string' ? data : JSON.stringify(data));

@@ -114,3 +114,15 @@ test('keeps the first hello and ignores a later one', async () => {
   await new Promise((r) => setTimeout(r, 100));
   expect(serverMessages).toEqual([hello]);
 });
+
+test('progress notes from main go to the window, and malformed ones are ignored', () => {
+  const shown: string[][] = [];
+  bridge = createUiBridge({
+    url: URL_, reconnectMs: 200, WebSocketImpl: WebSocket as unknown as typeof globalThis.WebSocket,
+    postToMain: () => {}, onStatus: () => {}, onProgress: (title, detail) => shown.push([title, detail]),
+  });
+  bridge.fromMain({ type: 'progress', title: 'Building "Hero"', detail: 'Reading the design' });
+  bridge.fromMain({ type: 'progress', title: 5 } as any);
+  bridge.fromMain({ type: 'progress', title: 'No detail' } as any);
+  expect(shown).toEqual([['Building "Hero"', 'Reading the design']]);
+});

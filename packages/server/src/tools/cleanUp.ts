@@ -1,6 +1,7 @@
 import { z } from 'zod/v4';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ServerDeps } from '../createServer';
+import { showProgress } from '../progress';
 import { cleanWorkFiles, formatSize } from '../workFiles';
 import { toolError } from './common';
 
@@ -21,6 +22,8 @@ export function registerCleanUp(server: McpServer, deps: ServerDeps): void {
     async ({ keepVideos }) => {
       try {
         const r = await cleanWorkFiles(deps.workDir, { keepVideos });
+        // clean_up is the last step before the report, so the Pixel Twin window can say the build is finished.
+        if (!deps.bridgeError) for (const file of deps.bridge.files()) showProgress(deps, file, null, 'The agent is writing its report.');
         const lines = [r.files === 0
           ? `Nothing to delete in ${r.folder}.`
           : `Deleted ${r.files} working files (${formatSize(r.bytes)}) from ${r.folder}.`];

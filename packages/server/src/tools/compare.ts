@@ -7,8 +7,9 @@ import { inBrowser } from '../browser/errors';
 import { compareOnPage, SCALE } from '../compare/runCompare';
 import { downscalePng } from '../compare/overlay';
 import type { ServerDeps } from '../createServer';
+import { compareNote, showProgress } from '../progress';
 import { fitReply } from '../reply';
-import { pageTarget, resolveTarget, toolError, URL_DESCRIPTION } from './common';
+import { LINK_DESCRIPTION, NO_NODE, pageTarget, resolveTarget, toolError, URL_DESCRIPTION } from './common';
 
 export function registerCompare(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
@@ -21,7 +22,7 @@ export function registerCompare(server: McpServer, deps: ServerDeps): void {
         + 'If cannotMatch is not empty, stop and tell the owner: no browser can draw those things exactly. '
         + 'With state, it first hovers, focuses or presses the element, then compares it with the Figma variant for that state. Needs a node id in the link or in nodeId.',
       inputSchema: z.object({
-        link: z.string().describe('A Figma link to a file or node'),
+        link: z.string().optional().describe(LINK_DESCRIPTION),
         nodeId: z.string().optional().describe('Node id such as 1-2 or 1:2. Overrides the node in the link.'),
         url: z.string().optional().describe(URL_DESCRIPTION),
         selector: z.string().describe('CSS selector for the section root. It must match exactly one element.'),
@@ -42,7 +43,7 @@ export function registerCompare(server: McpServer, deps: ServerDeps): void {
       try {
         const { url, address } = await pageTarget(deps, given);
         const target = await resolveTarget(deps, link, nodeId);
-        if (!target.nodeId) return toolError('The link has no node-id. Use get_outline to pick a section first.');
+        if (!target.nodeId) return toolError(NO_NODE);
         const session = await inBrowser(() => deps.browser.open(address, width, SCALE, allowed));
         try {
           const reasons = (explained ?? []).map((e) => ({ layerId: toPluginNodeId(e.layerId), reason: e.reason }));
@@ -50,6 +51,7 @@ export function registerCompare(server: McpServer, deps: ServerDeps): void {
             { url, selector, width, explained: reasons, reset: reset ?? false,
               state: state && { kind: state.kind, nodeId: toPluginNodeId(state.nodeId), target: state.target } });
           if (!outcome.ok) return toolError(outcome.error);
+          showProgress(deps, target.file, { nodeId: target.nodeId, name: outcome.name }, compareNote(outcome.reply, state?.kind));
           const text = await fitReply(outcome.reply, { workDir: deps.workDir, label: 'compare', summary: outcome.summary });
           const diff1x = downscalePng(await readFile(outcome.reply.images.diff), SCALE);
           return { content: [...text.content, { type: 'image', data: diff1x.toString('base64'), mimeType: 'image/png' }] };

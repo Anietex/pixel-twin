@@ -17,7 +17,7 @@ Most Figma tools for AI agents give the agent the design and stop there. The age
 
 Pixel Twin has three parts:
 
-1. **A Figma plugin.** It runs in the Figma desktop app and reads the file you have open. It never changes the file.
+1. **A Figma plugin.** It runs in the Figma desktop app and reads the file you have open. It never changes the file or your selection. Its window shows the section the agent is building.
 2. **A local MCP server.** MCP (Model Context Protocol) is the standard way AI agents call outside tools. The server runs on your computer. It talks to the plugin, and it opens your built page in a headless browser (a browser with no window) to check it.
 3. **A skill.** It tells the agent how to build, check and fix each section, and what to report.
 
@@ -112,6 +112,9 @@ Some tools take a minute or two, such as exporting large pictures or checking a 
    or select the sections in Figma and say:
    "Build the selected sections"
    The agent names what you selected before it starts.
+   You can also describe the screen, or paste its spec:
+   "Build the pricing page from the open Figma file. It has monthly and yearly plans."
+   The agent searches the file and shows you its best matches, with small pictures. It builds only after you pick one.
 3. The first time in a project, the agent asks two questions:
    - On screens narrower than the design, should the layout reflow, or should the whole design shrink to fit?
    - How much should the page move when the design has no motion: none, subtle or expressive?
@@ -130,6 +133,8 @@ Some tools take a minute or two, such as exporting large pictures or checking a 
 The agent matches the design exactly unless you ask for a change.
 
 The agent keeps its working files (pictures, saved replies, its own screenshots and scripts) in `.pixel-twin/` in your project, and deletes them when it finishes. It keeps the videos and a small memory of each section's checks. Pixel Twin also deletes working files older than a day each time it starts.
+
+While the agent works, the Pixel Twin window in Figma shows the section it is building and its last check, such as "Compare at 1440 px: 3 differences left". When the agent moves to a new section, Figma's view zooms to it, if it is on the page you are on. Your selection stays as it is.
 
 While it builds several sections, the agent keeps a plan in `.pixel-twin/plan.md`: the shared files, the shared components, and what each section has built. If a session stops part-way, ask a new session to carry on from the plan.
 
@@ -160,6 +165,7 @@ To keep the cost down further:
 | `status` | Lists the Figma files with the plugin running, what is selected in each, and the project settings |
 | `get_outline` | Lists the layers of a page or frame |
 | `get_selection` | Lists the layers you have selected in Figma, with a link to each |
+| `find_screens` | Searches every page of the open file for the screens that match a description, and returns the best matches with a link and a small picture each |
 | `get_section` | Reads one section: every layer, the layout hints, the motion the designer set, and guesses of motion the design implies |
 | `get_screenshot` | Saves a picture of the design |
 | `export_assets` | Saves the images (photos as WebP at no more than twice their shown size, with smaller sizes for phones) and SVG icons, one per file, with a list of every file |
@@ -175,7 +181,7 @@ To keep the cost down further:
 
 ## Security and privacy
 
-- **The plugin only reads.** It never changes your Figma file. A test checks the plugin's code for any call that could change it.
+- **The plugin only reads.** It never changes your Figma file, your selection or the page you are on. The only thing it moves is the view, to show the section being built. A test checks the plugin's code for any call that could change the file.
 - **Everything stays on your computer.** The plugin talks only to the server on your computer (`localhost`). The only outside address Pixel Twin contacts is Google Fonts, when you ask it to download a font.
 - **Only your plugin can talk to your server.** The build creates a secret in `.pixel-twin-secret` and puts it in both the plugin and the server. The connection is refused without it. The secret is never committed.
 - **The browser opens only your own pages.** The checking tools open only addresses on `localhost` and files inside your project.

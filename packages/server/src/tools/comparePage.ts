@@ -58,7 +58,7 @@ export function registerComparePage(server: McpServer, deps: ServerDeps): void {
         + 'otherwise the elements with a data-figma-id that sit inside no other one. '
         + 'Use it for a whole page; use compare on one section to see its differences while fixing it.',
       inputSchema: z.object({
-        link: z.string().describe('A Figma link to the file'),
+        link: z.string().optional().describe('A Figma link to the file. Leave it out when Pixel Twin runs in only one Figma file.'),
         url: z.string().optional().describe(URL_DESCRIPTION),
         width: z.number().int().positive().describe('Browser width in px. Use the width of the design.'),
         sections: z.array(z.object({

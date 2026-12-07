@@ -9,7 +9,7 @@ import { isItalic, locateFonts, MAC_FONT_DIRS, type FontSource } from '../fonts/
 import { insideProject } from '../paths';
 import { fitReply } from '../reply';
 import { safeName } from '../safeName';
-import { resolveTarget, toolError } from './common';
+import { LINK_DESCRIPTION, NO_NODE, resolveTarget, toolError } from './common';
 
 /** Saves each Google font in dir. A failed download is noted on that font and the others carry on. */
 export async function downloadGoogleFonts(found: FontSource[], dir: string, google: GoogleFontsClient): Promise<void> {
@@ -33,7 +33,7 @@ export function registerFonts(server: McpServer, deps: ServerDeps): void {
       description:
         'Finds where each font of a Figma section can be found: in the project, on this Mac, or on Google Fonts. If fontsDir is given, it also downloads the Google fonts there. It never copies Mac fonts: ask the owner first. Needs a node id in the link or in nodeId.',
       inputSchema: z.object({
-        link: z.string().describe('A Figma link to a file or node'),
+        link: z.string().optional().describe(LINK_DESCRIPTION),
         nodeId: z.string().optional().describe('Node id such as 1-2 or 1:2. Overrides the node in the link.'),
         projectDir: z.string().describe('The project folder to search for font files. A relative path starts at the project folder.'),
         fontsDir: z.string().optional().describe('Folder to save Google fonts in. A relative path starts at the project folder.'),
@@ -47,7 +47,7 @@ export function registerFonts(server: McpServer, deps: ServerDeps): void {
         const fonts = fontsDir === undefined ? undefined : insideProject(deps.workDir, fontsDir);
         if (fonts === null) return toolError('fontsDir must be inside the project folder');
         const target = await resolveTarget(deps, link, nodeId);
-        if (!target.nodeId) return toolError('The link has no node-id. Use get_outline to pick a section first.');
+        if (!target.nodeId) return toolError(NO_NODE);
         const { section } = await loadSection(deps.bridge, target.file, target.nodeId);
 
         const google = createGoogleFontsClient();

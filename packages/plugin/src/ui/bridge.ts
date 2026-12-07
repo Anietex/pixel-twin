@@ -1,4 +1,4 @@
-import type { Hello, PluginRequest, PluginResponse } from '@pixel-twin/shared';
+import type { Hello, PluginRequest, PluginResponse, Progress } from '@pixel-twin/shared';
 
 /** waiting: no server. introducing: link open, hello not answered yet. connected: the server welcomed this file. */
 export type BridgeStatus = 'waiting' | 'introducing' | 'connected';
@@ -9,10 +9,12 @@ export interface UiBridgeOptions {
   WebSocketImpl: typeof WebSocket;
   postToMain(msg: PluginRequest): void;
   onStatus(s: BridgeStatus, fileName?: string): void;
+  /** What the agent is working on, sent by the plugin's main code. */
+  onProgress?(title: string, detail: string): void;
 }
 
 /** Holds the WebSocket to the local server. Has no DOM globals, so it runs in Node tests. */
-export function createUiBridge(opts: UiBridgeOptions): { fromMain(msg: Hello | PluginResponse): void; close(): void } {
+export function createUiBridge(opts: UiBridgeOptions): { fromMain(msg: Hello | PluginResponse | Progress): void; close(): void } {
   let hello: Hello | null = null;
   let socket: WebSocket | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -64,6 +66,8 @@ export function createUiBridge(opts: UiBridgeOptions): { fromMain(msg: Hello | P
         if (isOpen()) socket!.send(JSON.stringify(msg));
       } else if (msg.type === 'response' && typeof msg.id === 'string' && isOpen()) {
         socket!.send(JSON.stringify(msg));
+      } else if (msg.type === 'progress' && typeof msg.title === 'string' && typeof msg.detail === 'string') {
+        opts.onProgress?.(msg.title, msg.detail);
       }
     },
     close() {

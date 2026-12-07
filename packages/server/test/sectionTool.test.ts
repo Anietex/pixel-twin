@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type WebSocket from 'ws';
@@ -52,6 +52,7 @@ async function startHero(nodeJson: unknown = rest) {
         case 'getTextDetails': return textDetails;
         case 'resolveVariables': return vars;
         case 'getOutline': return outlineData;
+        case 'showProgress': return { zoomed: (params as { zoom: boolean }).zoom };
         case 'getLayerExtras':
           if (layerExtras) return layerExtras;
           throw new Error('Unknown request: getLayerExtras');
@@ -88,7 +89,7 @@ test('get_section without a node id asks for get_outline first', async () => {
   await startHero();
   const r = await client.callTool({ name: 'get_section', arguments: { link: LINK } });
   expect(r.isError).toBe(true);
-  expect(text(r)).toBe('The link has no node-id. Use get_outline to pick a section first.');
+  expect(text(r)).toBe('The link has no node-id, and no nodeId was given. Use get_outline or find_screens to pick a section first.');
 });
 
 test('get_section with no running plugin explains how to start it', async () => {
@@ -236,4 +237,20 @@ test('get_section gives the real reason when reading motion fails another way', 
   await startHero();
   const out = text(await client.callTool({ name: 'get_section', arguments: { link: `${LINK}?node-id=1-1` } }));
   expect(out).toContain('Motion was not read: Layer 1:1 not found in this file');
+});
+
+test('get_section shows the section in the Pixel Twin window with the plan\'s count, and zooms to it only the first time', async () => {
+  await mkdir(path.join(workDir, '.pixel-twin'));
+  await writeFile(path.join(workDir, '.pixel-twin', 'plan.md'), '## Sections, top to bottom\n- [x] "Nav" 1:0\n- [ ] "Hero" 1:1\n');
+  await startHero();
+  const shown = () => calls.filter((c) => c.method === 'showProgress').map((c) => c.params);
+  for (const _ of [1, 2]) {
+    const before = shown().length;
+    await client.callTool({ name: 'get_section', arguments: { link: `${LINK}?node-id=1-1` } });
+    for (let end = Date.now() + 2000; shown().length === before && Date.now() < end;) await new Promise((r) => setTimeout(r, 10));
+  }
+  expect(shown()).toEqual([
+    { nodeId: '1:1', title: expect.stringMatching(/^Building ".+" \(1 of 2 sections done\)$/), detail: 'Reading the design', zoom: true },
+    { nodeId: '1:1', title: expect.stringMatching(/^Building /), detail: 'Reading the design', zoom: false },
+  ]);
 });
